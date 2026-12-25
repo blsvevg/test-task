@@ -1,0 +1,147 @@
+# Needs a ".env" file; see ".env.example".
+name: task-management
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-service: &service
+  <<: *logging
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  volumes:
+    - service-logs:/logs
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+    start_period: 30s
+    start_interval: 1s
+
+x-service-environment: &service-environment
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+  FileLogging__Enabled: ${FILE_LOGGING_ENABLED:-false}
+  FileLogging__Directory: /logs
+
+x-rabbitmq-environment: &rabbitmq-environment
+  RabbitMq__HostName: rabbitmq
+  RabbitMq__UserName: ${RABBITMQ_USER:?Copy .env.example to .env first}
+  RabbitMq__Password: ${RABBITMQ_PASSWORD:?Copy .env.example to .env first}
+
+x-database-environment: &database-environment
+  ConnectionStrings__TaskDatabase: >-
+    Host=postgres;Database=taskmanagement;Username=${POSTGRES_USER:?Copy .env.example to .env first};Password=${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+
+services:
+  postgres:
+    <<: *logging
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    # Terse errors: otherwise PostgreSQL may write the content of a rejected row, and so task text, to its log.
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]
+    environment:
+      POSTGRES_DB: taskmanagement
+      POSTGRES_USER: ${POSTGRES_USER:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+      start_interval: 1s
+
+  rabbitmq:
+    <<: *logging
+    image: rabbitmq:4.3.9-management-alpine
+    restart: unless-stopped
+    # RabbitMQ stores its data under the host name, which must therefore stay the same.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Copy .env.example to .env first}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+      start_interval: 3s
+
+  jaeger:
+    <<: *logging
+    image: jaegertracing/jaeger:2.23.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+
+  migrator:
+    <<: *logging
+    build:
+      context: .
+      target: migrator
+    restart: "no"
+    environment:
+      <<: *database-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *service
+    build:
+      context: .
+      target: api
+    environment:
+      <<: [*service-environment, *database-environment, *rabbitmq-environment]
+      SyncListener__BaseUrl: http://sync-listener:8080
+      Swagger__Enabled: "true"
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    # RabbitMQ and the listeners are not listed: the API works without them, and events wait in the outbox.
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+
+  sync-listener:
+    <<: *service
+    build:
+      context: .
+      target: sync-listener
+    environment:
+      <<: *service-environment
+      Swagger__Enabled: "true"
+    ports:
+      - "127.0.0.1:${SYNC_LISTENER_PORT:-8081}:8080"
+
+  queue-listener:
+    <<: *service
+    build:
+      context: .
+      target: queue-listener
+    environment:
+      <<: [*service-environment, *rabbitmq-environment]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  service-logs:
