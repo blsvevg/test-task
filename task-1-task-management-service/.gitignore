@@ -1,0 +1,45 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+*.binlog
+
+# IDE and user files
+.vs/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+
+# Test results and coverage
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+coverage*.xml
+coveragereport/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pfx
+*.pem
+*.key
+
+# Logs
+logs/
+*.log
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Operating system
+Thumbs.db
+.DS_Store
