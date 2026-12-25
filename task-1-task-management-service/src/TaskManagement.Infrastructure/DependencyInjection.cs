@@ -11,6 +11,9 @@ namespace TaskManagement.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
+    /// <summary>Tag of health checks that decide whether the service can take requests.</summary>
+    private const string ReadyTag = "ready";
+
     /// <summary>
     /// Adds database and outbox.
     /// </summary>
@@ -37,6 +40,9 @@ public static class DependencyInjection
         }
 
         services.AddDbContext<TaskManagementDbContext>(builder => builder.UseTaskDatabase(connectionString));
+
+        // RabbitMQ is left out on purpose: while it is down, events wait in the outbox and requests still succeed.
+        services.AddHealthChecks().AddDbContextCheck<TaskManagementDbContext>("database", tags: [ReadyTag]);
     }
 
     private static void AddOutbox(IServiceCollection services)

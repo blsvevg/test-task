@@ -11,6 +11,10 @@
     <PackageVersion Include="Npgsql" Version="8.0.9" />
     <PackageVersion Include="EFCore.NamingConventions" Version="8.0.3" />
   </ItemGroup>
+  <ItemGroup Label="Web">
+    <PackageVersion Include="Swashbuckle.AspNetCore" Version="10.3.1" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="8.0.34" />
+  </ItemGroup>
   <ItemGroup Label="Abstractions">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" />
