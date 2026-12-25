@@ -20,6 +20,9 @@
     <PackageReference Include="Moq" />
     <PackageReference Include="AutoFixture" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.RabbitMq" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="FluentAssertions" />
