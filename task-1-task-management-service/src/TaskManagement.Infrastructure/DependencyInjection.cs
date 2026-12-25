@@ -4,6 +4,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using TaskManagement.Application.Abstractions;
 using TaskManagement.Application.Persistence;
+using TaskManagement.Infrastructure.Messaging;
 using TaskManagement.Infrastructure.Notifications;
 using TaskManagement.Infrastructure.Outbox;
 using TaskManagement.Infrastructure.Persistence;
@@ -19,7 +20,7 @@ public static class DependencyInjection
     private const string ReadyTag = "ready";
 
     /// <summary>
-    /// Adds database, outbox and listener client.
+    /// Adds database, outbox, broker and listener client.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="configuration">Configuration with the connection settings.</param>
@@ -57,6 +58,14 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services.AddOptions<RabbitMqOptions>()
+            .BindConfiguration(RabbitMqOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddScoped<IOutboxDispatcher, OutboxDispatcher>();
+        services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+        services.AddHostedService<OutboxDispatcherWorker>();
         services.AddHostedService<CleanupWorker>();
     }
 
