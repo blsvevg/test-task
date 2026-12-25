@@ -19,6 +19,10 @@ public static class DependencyInjection
     /// <summary>Tag of health checks that decide whether the service can take requests.</summary>
     private const string ReadyTag = "ready";
 
+    /// <summary>Names of the activity sources used by this layer, for the tracing setup.</summary>
+    public static IReadOnlyList<string> ActivitySourceNames { get; } =
+        [OutboxDispatcher.ActivitySourceName, "Npgsql", "RabbitMQ.Client.Publisher"];
+
     /// <summary>
     /// Adds database, outbox, broker and listener client.
     /// </summary>

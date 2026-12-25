@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,12 @@ internal sealed partial class OutboxDispatcher(
     TimeProvider timeProvider,
     ILogger<OutboxDispatcher> logger) : IOutboxDispatcher
 {
+    /// <summary>Source of the spans that connect publishing with the original request.</summary>
+    private static readonly ActivitySource Source = new(ActivitySourceName);
+
+    /// <summary>Name to register with the tracing setup.</summary>
+    internal const string ActivitySourceName = "TaskManagement.Outbox";
+
     /// <inheritdoc />
     public Task<DispatchResult> DispatchBatchAsync(CancellationToken cancellationToken)
     {
@@ -113,6 +120,11 @@ internal sealed partial class OutboxDispatcher(
         var body = Encoding.UTF8.GetBytes(message.Payload);
         var taskEvent = TaskEventSerializer.TryDeserialize(body)
             ?? throw new EventPublishException("The stored event cannot be read.");
+
+        ActivityContext.TryParse(message.TraceParent, traceState: null, isRemote: true, out var parent);
+        using var activity = Source.StartActivity("outbox dispatch", ActivityKind.Internal, parent);
+        activity?.SetTag("task.id", message.TaskId);
+        activity?.SetTag("task.version", message.TaskVersion);
 
         await publisher.PublishAsync(taskEvent, body, cancellationToken);
     }

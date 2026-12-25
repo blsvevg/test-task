@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using TaskManagement.Contracts;
 
 namespace TaskManagement.Application.Persistence;
@@ -47,10 +48,11 @@ internal sealed class OutboxMessage
     /// Creates the row for an event. Add it to the same save as the task change, so that both are stored or neither is.
     /// </summary>
     /// <param name="taskEvent">Event to publish later.</param>
-    /// <returns>The row.</returns>
+    /// <returns>The row, including the trace of the current request.</returns>
     public static OutboxMessage From(TaskChangedEvent taskEvent)
     {
         ArgumentNullException.ThrowIfNull(taskEvent);
+        var activity = Activity.Current;
         return new OutboxMessage
         {
             TaskId = taskEvent.TaskId,
@@ -58,6 +60,7 @@ internal sealed class OutboxMessage
             Payload = TaskEventSerializer.Serialize(taskEvent),
             OccurredAt = taskEvent.OccurredAt,
             NextAttemptAt = taskEvent.OccurredAt,
+            TraceParent = activity?.IdFormat == ActivityIdFormat.W3C ? activity.Id : null,
         };
     }
 

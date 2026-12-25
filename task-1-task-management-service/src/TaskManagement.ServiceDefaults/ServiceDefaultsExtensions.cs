@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace TaskManagement.ServiceDefaults;
 
 /// <summary>
-/// Server limits and health checks that all services share.
+/// Logging, tracing and health checks that all services share.
 /// </summary>
 public static class ServiceDefaultsExtensions
 {
@@ -16,10 +16,16 @@ public static class ServiceDefaultsExtensions
     /// Adds the shared setup.
     /// </summary>
     /// <param name="builder">Application builder.</param>
+    /// <param name="serviceName">Name of the service in logs and traces.</param>
+    /// <param name="activitySourceNames">Activity sources to trace in addition to HTTP.</param>
     /// <returns>The same builder.</returns>
-    public static WebApplicationBuilder AddServiceDefaults(this WebApplicationBuilder builder)
+    public static WebApplicationBuilder AddServiceDefaults(
+        this WebApplicationBuilder builder,
+        string serviceName,
+        IEnumerable<string>? activitySourceNames = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
 
         builder.Services.Configure<KestrelServerOptions>(options =>
         {
@@ -27,6 +33,8 @@ public static class ServiceDefaultsExtensions
             // Far above the largest valid request, far below what could exhaust memory.
             options.Limits.MaxRequestBodySize = 64 * 1024;
         });
+        builder.AddDefaultLogging(serviceName);
+        builder.AddDefaultTracing(serviceName, activitySourceNames ?? []);
         builder.Services.AddHealthChecks();
         return builder;
     }

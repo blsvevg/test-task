@@ -5,7 +5,7 @@ using TaskManagement.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();
+builder.AddServiceDefaults("task-api", TaskManagement.Infrastructure.DependencyInjection.ActivitySourceNames);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApi();

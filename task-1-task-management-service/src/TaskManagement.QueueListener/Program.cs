@@ -4,7 +4,7 @@ using TaskManagement.ServiceDefaults;
 // A web host is used only for the health endpoints.
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();
+builder.AddServiceDefaults("task-queue-listener", ["RabbitMQ.Client.Subscriber"]);
 builder.Services.AddOptions<RabbitMqOptions>()
     .BindConfiguration(RabbitMqOptions.SectionName)
     .ValidateDataAnnotations()

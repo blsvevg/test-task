@@ -6,7 +6,7 @@ using TaskManagement.ServiceDefaults;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults();
+builder.AddServiceDefaults("task-sync-listener");
 builder.Services
     .AddControllers()
     .AddJsonOptions(options =>
