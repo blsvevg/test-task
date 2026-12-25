@@ -20,12 +20,15 @@ COPY src/TaskManagement.ServiceDefaults/*.csproj src/TaskManagement.ServiceDefau
 COPY src/TaskManagement.Api/*.csproj src/TaskManagement.Api/
 COPY src/TaskManagement.SyncListener/*.csproj src/TaskManagement.SyncListener/
 COPY src/TaskManagement.QueueListener/*.csproj src/TaskManagement.QueueListener/
+COPY tools/TaskManagement.DemoSeeder/*.csproj tools/TaskManagement.DemoSeeder/
 RUN dotnet restore src/TaskManagement.Api \
  && dotnet restore src/TaskManagement.SyncListener \
- && dotnet restore src/TaskManagement.QueueListener
+ && dotnet restore src/TaskManagement.QueueListener \
+ && dotnet restore tools/TaskManagement.DemoSeeder
 
 FROM restore AS source
 COPY src/ src/
+COPY tools/ tools/
 
 FROM source AS publish-api
 RUN dotnet publish src/TaskManagement.Api -c Release --no-restore -o /app -p:UseAppHost=false
@@ -35,6 +38,9 @@ RUN dotnet publish src/TaskManagement.SyncListener -c Release --no-restore -o /a
 
 FROM source AS publish-queue-listener
 RUN dotnet publish src/TaskManagement.QueueListener -c Release --no-restore -o /app -p:UseAppHost=false
+
+FROM source AS publish-demo-seeder
+RUN dotnet publish tools/TaskManagement.DemoSeeder -c Release --no-restore -o /app -p:UseAppHost=false
 
 # The bundle is a program that applies the migrations without SDK or source code.
 FROM source AS publish-migrator
@@ -73,3 +79,7 @@ ENTRYPOINT ["dotnet", "TaskManagement.QueueListener.dll"]
 FROM runtime AS migrator
 COPY --from=publish-migrator /app .
 ENTRYPOINT ["./migrate"]
+
+FROM runtime AS demo-seeder
+COPY --from=publish-demo-seeder /app .
+ENTRYPOINT ["dotnet", "TaskManagement.DemoSeeder.dll"]

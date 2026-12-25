@@ -141,6 +141,24 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # Starts only with "--profile demo".
+  demo-seeder:
+    <<: *logging
+    profiles: ["demo"]
+    build:
+      context: .
+      target: demo-seeder
+    restart: "no"
+    environment:
+      TASK_API_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+      sync-listener:
+        condition: service_healthy
+      queue-listener:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   rabbitmq-data:
