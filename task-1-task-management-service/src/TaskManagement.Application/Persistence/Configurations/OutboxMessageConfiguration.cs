@@ -18,10 +18,20 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.HasKey(message => message.Id);
         builder.Property(message => message.Id).UseIdentityAlwaysColumn();
         builder.Property(message => message.Payload).HasColumnType("jsonb");
+        builder.Property(message => message.TraceParent).HasMaxLength(OutboxMessage.TraceParentMaxLength);
+        builder.Property(message => message.LastError).HasMaxLength(OutboxMessage.LastErrorMaxLength);
 
-        // Guarantees one event per version.
+        // Finds the next events to publish. Stays small, because published rows are not part of it.
+        builder.HasIndex(message => message.Id)
+            .HasDatabaseName("ix_outbox_messages_unpublished")
+            .HasFilter("processed_at IS NULL");
+
+        // Finds earlier events of the same task, and guarantees one event per version.
         builder.HasIndex(message => new { message.TaskId, message.TaskVersion })
             .IsUnique()
             .HasDatabaseName(TaskVersionIndexName);
+
+        // Finds old rows to purge.
+        builder.HasIndex(message => message.ProcessedAt).HasFilter("processed_at IS NOT NULL");
     }
 }
