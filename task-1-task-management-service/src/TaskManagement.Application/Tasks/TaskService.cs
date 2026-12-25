@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using TaskManagement.Application.Abstractions;
 using TaskManagement.Application.Common;
 using TaskManagement.Application.Persistence;
 using TaskManagement.Contracts;
@@ -15,10 +16,12 @@ namespace TaskManagement.Application.Tasks;
 /// the record of the request are stored together or not at all.
 /// </remarks>
 /// <param name="dbContext">Database.</param>
+/// <param name="notifier">Synchronous listener.</param>
 /// <param name="timeProvider">Clock.</param>
 /// <param name="logger">Logger.</param>
 internal sealed partial class TaskService(
     TaskManagementDbContext dbContext,
+    ITaskChangeNotifier notifier,
     TimeProvider timeProvider,
     ILogger<TaskService> logger) : ITaskService
 {
@@ -61,7 +64,7 @@ internal sealed partial class TaskService(
             return await ReplayAsync(earlier, requestHash, cancellationToken);
         }
 
-        LogTaskChanged(taskEvent);
+        await ReportAsync(taskEvent);
         return OperationResult<CreatedTask>.Success(new CreatedTask(TaskDto.From(task), IsReplay: false));
     }
 
@@ -131,7 +134,7 @@ internal sealed partial class TaskService(
             return OperationResult<TaskDto>.Failure(OperationError.ConcurrentChange);
         }
 
-        LogTaskChanged(taskEvent);
+        await ReportAsync(taskEvent);
         return OperationResult<TaskDto>.Success(TaskDto.From(task));
     }
 
@@ -162,7 +165,7 @@ internal sealed partial class TaskService(
             return OperationError.ConcurrentChange;
         }
 
-        LogTaskChanged(taskEvent);
+        await ReportAsync(taskEvent);
         return OperationError.None;
     }
 
@@ -189,8 +192,11 @@ internal sealed partial class TaskService(
         return OperationResult<CreatedTask>.Success(new CreatedTask(TaskDto.From(task), IsReplay: true));
     }
 
-    private void LogTaskChanged(TaskChangedEvent taskEvent) =>
+    private async Task ReportAsync(TaskChangedEvent taskEvent)
+    {
         LogTaskChanged(logger, taskEvent.ChangeType, taskEvent.TaskId, taskEvent.Version, taskEvent.EventId);
+        await notifier.NotifyAsync(taskEvent);
+    }
 
     [LoggerMessage(EventId = 1000, Level = LogLevel.Information, Message = "Task {TaskId} saved: {ChangeType}, version {TaskVersion}, event {TaskEventId}")]
     private static partial void LogTaskChanged(ILogger logger, TaskChangeType changeType, Guid taskId, int taskVersion, Guid taskEventId);

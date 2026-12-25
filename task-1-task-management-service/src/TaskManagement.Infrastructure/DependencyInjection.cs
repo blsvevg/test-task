@@ -1,6 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Microsoft.Extensions.Options;
+using TaskManagement.Application.Abstractions;
 using TaskManagement.Application.Persistence;
+using TaskManagement.Infrastructure.Notifications;
 using TaskManagement.Infrastructure.Outbox;
 using TaskManagement.Infrastructure.Persistence;
 
@@ -15,7 +19,7 @@ public static class DependencyInjection
     private const string ReadyTag = "ready";
 
     /// <summary>
-    /// Adds database and outbox.
+    /// Adds database, outbox and listener client.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="configuration">Configuration with the connection settings.</param>
@@ -27,6 +31,7 @@ public static class DependencyInjection
 
         AddPersistence(services, configuration);
         AddOutbox(services);
+        AddSyncListenerClient(services);
         return services;
     }
 
@@ -53,5 +58,34 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddHostedService<CleanupWorker>();
+    }
+
+    private static void AddSyncListenerClient(IServiceCollection services)
+    {
+        services.AddOptions<SyncListenerOptions>()
+            .BindConfiguration(SyncListenerOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddHttpClient<ITaskChangeNotifier, HttpTaskChangeNotifier>((provider, client) =>
+                client.BaseAddress = provider.GetRequiredService<IOptions<SyncListenerOptions>>().Value.BaseUrl)
+            .AddStandardResilienceHandler()
+            .Configure((resilience, provider) =>
+            {
+                var settings = provider.GetRequiredService<IOptions<SyncListenerOptions>>().Value;
+                resilience.TotalRequestTimeout.Timeout = settings.TotalTimeout;
+                resilience.AttemptTimeout.Timeout = settings.AttemptTimeout;
+
+                // Repeating this POST is safe: the event keeps its identifier and the listener only logs it.
+                resilience.Retry.MaxRetryAttempts = 1;
+                resilience.Retry.Delay = TimeSpan.FromMilliseconds(100);
+
+                // While the listener is down, skip the call instead of slowing down every user request.
+                resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+                resilience.CircuitBreaker.MinimumThroughput = 6;
+                resilience.CircuitBreaker.FailureRatio = 0.5;
+                resilience.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(10);
+            });
     }
 }

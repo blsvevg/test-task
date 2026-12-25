@@ -4,6 +4,9 @@
     <ProjectReference Include="..\TaskManagement.ServiceDefaults\TaskManagement.ServiceDefaults.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="TaskManagement.UnitTests" />
     <InternalsVisibleTo Include="TaskManagement.IntegrationTests" />
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />

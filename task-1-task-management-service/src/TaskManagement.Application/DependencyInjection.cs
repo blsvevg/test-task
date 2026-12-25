@@ -10,7 +10,7 @@ namespace TaskManagement.Application;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Adds the use cases. The database context must be registered separately.
+    /// Adds the use cases. The database context and the notifier must be registered separately.
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <returns>The same collection.</returns>
